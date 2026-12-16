@@ -58,7 +58,7 @@ Alternatively, you can manually run the commands:
 docker build -t inventory_optimizer .
 
 # Run Docker container
-docker run -v $(pwd)/data:/data --name inventory_optimizer inventory_optimizer
+docker run -v "$(pwd)/data:/data" --name inventory_optimizer inventory_optimizer
 ```
 
 The container will generate synthetic data and save the results to the `/data/output.csv` and `/data/store_turnover.csv` files.
@@ -151,7 +151,7 @@ After processing, the tool outputs comprehensive inventory data with all metrics
 | Store002 | 253               |
 | Store003 | 244               |
 
-These values come from a default run. They are this high because the synthetic `InventoryLevel` is a new random number between 10 and 99 every day rather than a running stock level (IMP-07 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md)).
+These values come from a default run of commit 98e48fb. They are this high because the synthetic `InventoryLevel` is a new random number between 10 and 99 every day rather than a running stock level (IMP-07 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md)).
 
 ### Comprehensive Metrics Output
 

@@ -4,7 +4,7 @@
 
 For `main` at [98e48fb](https://github.com/saru2020/InventoryOptimizer/tree/98e48fb36fd479529edba230488d7ff31da94ece) (2025-10-13), written on 2026-12-16. Short version: [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md). Evidence: [detailed analysis](PROJECT_ANALYSIS_DETAILED.md).
 
-Priorities run from P0 (critical or security) to P3 (long term). Six items have pull requests and IMP-18 is done alongside these documents; the rest are proposed. The four code pull requests change different files, except that the test and fix pull requests both add tests to `test_inventory_optimization.py` in different places; they merge cleanly in any order and give the same result (checked by merging them in four orders). Once IMP-06 is on `main`, CI runs on the others.
+Priorities run from P0 (critical or security) to P3 (long term). Six items have pull requests and IMP-18 is done alongside these documents; the rest are proposed. The four code pull requests change different files, except that the test and fix pull requests both add tests to `test_inventory_optimization.py` in different places; they merge cleanly in any order and give the same result (checked by merging them in four orders). CI runs only on pull requests opened or updated after IMP-06 is on `main`, so IMP-06 is best merged first.
 
 | ID | Priority | Item | Status |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 | IMP-11 | P2 | Stop hiding warnings and holiday lookup errors | Proposed |
 | IMP-12 | P2 | Regenerate or stop tracking the sample outputs in `data/` | Proposed |
 | IMP-13 | P3 | Retire or move the legacy scripts | Proposed |
-| IMP-14 | P3 | Vectorise the row-wise steps | Proposed |
+| IMP-14 | P3 | Vectorize the row-wise steps | Proposed |
 | IMP-15 | P3 | Accept real data and parameters from the command line | Proposed |
 | IMP-16 | P3 | Count only open orders in the on-order analysis | Proposed |
 | IMP-17 | P3 | Run the container as a non-root user | Proposed |
@@ -36,7 +36,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Benefit: holiday demand behaves as documented, and the deprecation is gone before it turns into a silent failure.
 - Effort: S. Risk: medium; every default output changes, because the uplift changes the random draws after the first holiday.
 - Dependencies: none. IMP-12 decides what happens to the committed outputs.
-- Acceptance criteria: with `get_holidays` patched to return every day of January 2023, total sales are more than 20% higher than with no holidays (measured: 2,618 against 2,031); `get_holidays('IN', 'TN', [2023])` raises no `DeprecationWarning` and still returns 24 dates.
+- Acceptance criteria: with `get_holidays` patched to return every day of January 2023, total sales are more than 20% higher than with no holidays (measured: 2,618 against 2,031); `get_holidays('IN', 'TN', [2023])` raises no `DeprecationWarning` about `state` and still returns 24 dates.
 - Status: Addressed in PR-PLACEHOLDER(fix/metric-calculations).
 
 ### IMP-02, P1: Correct the stock-out risk flag and the urgency levels
@@ -61,7 +61,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 
 ### IMP-08, P2: Decide the EOQ, safety stock, store turnover and pending order formulas
 
-- Problem and evidence: the code and `METRICS_DOCUMENTATION.md` disagree on four formulas. EOQ uses daily demand with a holding cost the documentation calls annual (25.4 units where annual demand gives 485.5); safety stock has no square root of lead time and its z of 1.96 is labelled 95%; store turnover uses units rather than value; pending orders are subtracted from the reorder point and again from the order quantity, while `calculate_urgent_orders_items` (`:441`) subtracts them not at all. See [Code quality](PROJECT_ANALYSIS_DETAILED.md#code-quality).
+- Problem and evidence: the code and `METRICS_DOCUMENTATION.md` disagree on four formulas. EOQ uses daily demand with a holding cost the documentation calls annual (25.4 units where annual demand gives 485.5); safety stock has no square root of lead time and its z of 1.96 is labelled 95%; store turnover uses units rather than value; pending orders are subtracted from the reorder point and again from the order quantity, while `calculate_urgent_orders_items` (`:441`) subtracts them only once, through `ReorderPoint`. See [Code quality](PROJECT_ANALYSIS_DETAILED.md#code-quality).
 - Proposed change: choose one definition for each, implement it with a test, and keep the documentation in step (the corrected documentation now describes what the code does).
 - Benefit: order quantities and stock levels a reader can trust and compare with textbook values.
 - Effort: M. Risk: medium; changes every order quantity.
@@ -125,7 +125,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Acceptance criteria: stock on day n equals stock on day n-1 minus sales plus receipts, for every row; store turnover falls to a plausible range for the chosen opening stock.
 - Status: Proposed.
 
-### IMP-14, P3: Vectorise the row-wise steps
+### IMP-14, P3: Vectorize the row-wise steps
 
 - Problem and evidence: `df.apply(..., axis=1)` in `calculate_reorder_point` (`:228`) and `calculate_daily_order` (`:253`, `:259`) dominates the run time: 365,000 rows take 10.0 seconds. See [Performance and scalability](PROJECT_ANALYSIS_DETAILED.md#performance-and-scalability).
 - Proposed change: replace them with `Series.where`, `np.maximum` and `np.select`.

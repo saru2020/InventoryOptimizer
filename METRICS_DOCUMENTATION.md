@@ -237,10 +237,10 @@ Days to Stock-out = Current Inventory / Average Daily Demand
 ```
 
 **Risk Levels**:
-- **Critical**: < 3 days to stock-out
-- **High**: 3-7 days to stock-out
-- **Medium**: 7-14 days to stock-out
-- **Low**: > 14 days to stock-out
+- **Critical**: up to 3 days to stock-out
+- **High**: over 3 and up to 7 days to stock-out
+- **Medium**: over 7 and up to 14 days to stock-out
+- **Low**: over 14 days to stock-out
 
 **Business Impact**:
 - **Prevents lost sales** through early warning system
@@ -295,9 +295,9 @@ Inventory Turnover = Total Sales Quantity / Average Inventory Level
 ```
 
 **Classification**:
-- **Fast Moving**: Turnover > 2.0
-- **Medium Moving**: Turnover 1.0-2.0
-- **Slow Moving**: Turnover < 1.0
+- **Fast Moving**: Turnover over 2.0
+- **Medium Moving**: Turnover over 1.0 and up to 2.0
+- **Slow Moving**: Turnover up to 1.0
 
 **Business Impact**:
 - **Optimizes inventory strategies** based on velocity
@@ -323,10 +323,10 @@ Urgency Score = (Reorder Point - Current Inventory) / Average Daily Demand
 ```
 
 **Urgency Levels**:
-- **Critical**: Urgency Score > 7 days
-- **High**: Urgency Score 3-7 days
-- **Medium**: Urgency Score 1-3 days
-- **Low**: Urgency Score < 1 day
+- **Critical**: Urgency Score over 7 days
+- **High**: Urgency Score over 3 and up to 7 days
+- **Medium**: Urgency Score over 1 and up to 3 days
+- **Low**: Urgency Score up to 1 day
 
 **Business Impact**:
 - **Prioritizes ordering activities** based on urgency
@@ -382,10 +382,10 @@ Days to Stock-out = Current Inventory Level / Average Daily Demand
 ```
 
 **Urgency Classification**:
-- **Critical**: < 3 days to stock-out
-- **Urgent**: 3-7 days to stock-out
-- **Normal**: 7-14 days to stock-out
-- **Safe**: > 14 days to stock-out
+- **Critical**: up to 3 days to stock-out
+- **Urgent**: over 3 and up to 7 days to stock-out
+- **Normal**: over 7 and up to 14 days to stock-out
+- **Safe**: over 14 days to stock-out
 
 **Business Impact**:
 - **Provides time-based urgency** for ordering decisions
@@ -412,9 +412,9 @@ Demand Variability = Standard Deviation / Mean Demand
 ```
 
 **Pattern Classification**:
-- **Stable**: CV < 0.3 (low variability)
-- **Moderate**: CV 0.3-0.7 (medium variability)
-- **Variable**: CV > 0.7 (high variability)
+- **Stable**: CV up to 0.3 (low variability)
+- **Moderate**: CV over 0.3 and up to 0.7 (medium variability)
+- **Variable**: CV over 0.7 (high variability)
 
 **Business Impact**:
 - **Provides demand baseline** for all other calculations
@@ -501,7 +501,7 @@ All metrics require the following core data fields:
 - `OrderedDate`, `OrderedQuantity`, `OrderStatus`
 
 ### Calculation Frequency
-- **Daily**: Reorder points, order quantities, stock-out risk, days to stock-out
+- **Daily**: Reorder points, order quantities, EOQ, excess inventory, stock-out risk, days to stock-out, urgent orders
 - **Periodic**: All other metrics (calculated at the end of analysis period)
 
 ### Performance Considerations
