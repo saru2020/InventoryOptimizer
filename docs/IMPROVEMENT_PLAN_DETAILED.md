@@ -4,7 +4,7 @@
 
 For `main` at [98e48fb](https://github.com/saru2020/InventoryOptimizer/tree/98e48fb36fd479529edba230488d7ff31da94ece) (2025-10-13), written on 2026-12-16. Short version: [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md). Evidence: [detailed analysis](PROJECT_ANALYSIS_DETAILED.md).
 
-Priorities run from P0 (critical or security) to P3 (long term). Six items have pull requests and IMP-18 is done alongside these documents; the rest are proposed. The four code pull requests change different files, except that the test and fix pull requests both add tests to `test_inventory_optimization.py` in different places; they merge cleanly in any order and give the same result (checked by merging them in four orders). CI runs only on pull requests opened or updated after IMP-06 is on `main`, so IMP-06 is best merged first.
+Priorities run from P0 (critical or security) to P3 (long term). Six items have pull requests and IMP-18 is done alongside these documents; the rest are proposed. The four code pull requests change different files, except that the test and fix pull requests both add tests to `test_inventory_optimization.py` in different places; they merge cleanly in any order and give the same result (checked by merging them in four orders). The other pull requests run CI only once IMP-06 is on `main` (its own pull request runs the checks), so IMP-06 is best merged first.
 
 | ID | Priority | Item | Status |
 |---|---|---|---|
