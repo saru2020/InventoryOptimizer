@@ -4,8 +4,11 @@ import unittest
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -17,8 +20,22 @@ from inventory_optimization import (
     calculate_excess_inventory_items, calculate_stockout_risk_items, calculate_never_sold_items,
     calculate_fast_slow_moving_items, calculate_urgent_orders_items, calculate_profitable_stagnant_items,
     calculate_days_to_stockout, calculate_average_daily_demand, calculate_lead_time_analysis,
-    calculate_on_order_analysis, generate_comprehensive_metrics_report
+    calculate_on_order_analysis, generate_comprehensive_metrics_report,
+    save_metrics_to_csv, print_metrics_summary, main
 )
+
+
+def setUpModule():
+    # The code under test writes to ./data, which holds the committed samples
+    global _original_cwd, _scratch_dir
+    _original_cwd = os.getcwd()
+    _scratch_dir = tempfile.TemporaryDirectory()
+    os.chdir(_scratch_dir.name)
+
+
+def tearDownModule():
+    os.chdir(_original_cwd)
+    _scratch_dir.cleanup()
 
 class TestHolidaysLogic(unittest.TestCase):
     """Test holidays logic for different countries and states."""
@@ -461,6 +478,68 @@ class TestDataIntegrity(unittest.TestCase):
         # Check that no rows were lost
         self.assertEqual(len(processed_df), original_count)
 
+
+class TestOutputFiles(unittest.TestCase):
+    """Test the files and summary written at the end of a run."""
+
+    def test_save_metrics_to_csv(self):
+        """Test that each metric is saved as <name>_analysis.csv."""
+        frame = pd.DataFrame({'Store': ['Store001', 'Store002'],
+                              'Value': [1.5, 2.0]})
+        with tempfile.TemporaryDirectory() as output_dir:
+            with contextlib.redirect_stdout(io.StringIO()):
+                save_metrics_to_csv({'example': frame}, output_dir)
+            path = os.path.join(output_dir, 'example_analysis.csv')
+            saved = pd.read_csv(path)
+        pd.testing.assert_frame_equal(saved, frame)
+
+    def test_print_metrics_summary(self):
+        """Test the counts printed in the summary."""
+        metrics = {
+            'stockout_risk': pd.DataFrame({'IsAtRisk': [True, False, True]}),
+            'never_sold': pd.DataFrame({'NeverSold': [True]}),
+            'on_order_analysis': pd.DataFrame(columns=['Store', 'SKU'])
+        }
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            print_metrics_summary(metrics)
+        summary = output.getvalue()
+        self.assertIn('Items at stock-out risk: 2', summary)
+        self.assertIn('Never sold items: 1', summary)
+        self.assertIn('ON ORDER ANALYSIS:\n  - Records: 0', summary)
+
+    @unittest.skipIf(os.path.exists('/data'),
+                     'main() writes to /data when that directory exists')
+    def test_main_writes_all_output_files(self):
+        """Test that main() writes all 13 CSV files."""
+        workdir = tempfile.TemporaryDirectory()
+        self.addCleanup(workdir.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(workdir.name)
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(start_date='2023-01-01', end_date='2023-01-31',
+                 num_stores=2, num_skus=2, seed=42)
+
+        metric_names = [
+            'excess_inventory', 'stockout_risk', 'never_sold',
+            'fast_slow_moving', 'urgent_orders', 'profitable_stagnant',
+            'days_to_stockout', 'average_daily_demand',
+            'lead_time_analysis', 'on_order_analysis'
+        ]
+        expected_files = ['source.csv', 'output.csv', 'store_turnover.csv']
+        expected_files += [f'{name}_analysis.csv' for name in metric_names]
+        self.assertEqual(sorted(os.listdir('data')), sorted(expected_files))
+
+        rows = 31 * 2 * 2
+        self.assertEqual(len(pd.read_csv('data/source.csv')), rows)
+        self.assertEqual(len(pd.read_csv('data/output.csv')), rows)
+        risk = pd.read_csv('data/stockout_risk_analysis.csv')
+        self.assertEqual(len(risk), rows)
+        store_turnover = pd.read_csv('data/store_turnover.csv')
+        self.assertEqual(list(store_turnover['Store']),
+                         ['Store001', 'Store002'])
+
 def run_all_tests():
     """Run all tests and return results."""
     # Create test suite
@@ -470,7 +549,7 @@ def run_all_tests():
     test_classes = [
         TestHolidaysLogic, TestDataGeneration, TestExistingMetrics,
         TestComprehensiveMetrics, TestEdgeCases, TestComprehensiveReport,
-        TestDataIntegrity
+        TestDataIntegrity, TestOutputFiles
     ]
     
     for test_class in test_classes:
@@ -502,3 +581,5 @@ if __name__ == '__main__':
             print(f"ERROR: {error[0]}")
             print(error[1])
     print("="*60)
+
+    sys.exit(0 if result.wasSuccessful() else 1)
