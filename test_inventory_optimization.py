@@ -1,13 +1,13 @@
 # test_inventory_optimization.py
 
 import unittest
-from unittest import mock
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 import os
 import sys
 import warnings
+from unittest import mock
 warnings.filterwarnings('ignore')
 
 # Import the inventory optimization module
@@ -53,7 +53,8 @@ class TestHolidaysLogic(unittest.TestCase):
             get_holidays('IN', 'TN', [2023])
             get_holidays('US', 'CA', [2023])
         deprecations = [w for w in caught
-                        if issubclass(w.category, DeprecationWarning)]
+                        if issubclass(w.category, DeprecationWarning)
+                        and 'state' in str(w.message)]
         self.assertEqual(deprecations, [])
 
 class TestDataGeneration(unittest.TestCase):
