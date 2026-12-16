@@ -8,12 +8,12 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 
 | ID | Priority | Item | Status |
 |---|---|---|---|
-| IMP-01 | P1 | Apply the holiday uplift | Addressed in PR-PLACEHOLDER(fix/metric-calculations) |
-| IMP-02 | P1 | Correct the stock-out risk flag and the urgency levels | Addressed in PR-PLACEHOLDER(fix/metric-calculations) |
-| IMP-03 | P1 | Correct total profit, days since the last order and zero values | Addressed in PR-PLACEHOLDER(fix/metric-calculations) |
-| IMP-04 | P0 | Build the Docker image on a supported Python | Addressed in PR-PLACEHOLDER(fix/docker-supported-python) |
-| IMP-05 | P1 | Make the tests fail properly, leave `data/` alone and cover the outputs | Addressed in PR-PLACEHOLDER(test/output-files-and-exit-code) |
-| IMP-06 | P1 | Run the tests and the image in CI | Addressed in PR-PLACEHOLDER(ci/add-checks) |
+| IMP-01 | P1 | Apply the holiday uplift | Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3) |
+| IMP-02 | P1 | Correct the stock-out risk flag and the urgency levels | Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3) |
+| IMP-03 | P1 | Correct total profit, days since the last order and zero values | Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3) |
+| IMP-04 | P0 | Build the Docker image on a supported Python | Addressed in [#4](https://github.com/saru2020/InventoryOptimizer/pull/4) |
+| IMP-05 | P1 | Make the tests fail properly, leave `data/` alone and cover the outputs | Addressed in [#5](https://github.com/saru2020/InventoryOptimizer/pull/5) |
+| IMP-06 | P1 | Run the tests and the image in CI | Addressed in [#2](https://github.com/saru2020/InventoryOptimizer/pull/2) |
 | IMP-07 | P1 | Simulate a stock position instead of random stock | Proposed |
 | IMP-08 | P2 | Decide the EOQ, safety stock, store turnover and pending order formulas | Proposed |
 | IMP-09 | P2 | Make the pre-commit hooks pass, then lint in CI | Proposed |
@@ -37,7 +37,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: medium; every default output changes, because the uplift changes the random draws after the first holiday.
 - Dependencies: none. IMP-12 decides what happens to the committed outputs.
 - Acceptance criteria: with `get_holidays` patched to return every day of January 2023, total sales are more than 20% higher than with no holidays (measured: 2,618 against 2,031); `get_holidays('IN', 'TN', [2023])` raises no `DeprecationWarning` about `state` and still returns 24 dates.
-- Status: Addressed in PR-PLACEHOLDER(fix/metric-calculations).
+- Status: Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3).
 
 ### IMP-02, P1: Correct the stock-out risk flag and the urgency levels
 
@@ -47,7 +47,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: low.
 - Dependencies: none.
 - Acceptance criteria: a two-item test flags only the understocked item; scores of 0.5, 2, 5 and 10 days give Low, Medium, High and Critical. On the default data every understocked row is flagged and no other (measured on the branch: 2,192 of 3,285), and "Critical" urgency appears (43 rows).
-- Status: Addressed in PR-PLACEHOLDER(fix/metric-calculations).
+- Status: Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3).
 
 ### IMP-03, P1: Correct total profit, days since the last order and zero values
 
@@ -57,7 +57,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: low.
 - Dependencies: none.
 - Acceptance criteria: two days of 3 and 5 units at a margin of 5 give a total profit of 40; orders on the 2nd and 8th of January give 2 days on the 10th; zero stock is "Critical" in both risk tables, a never-sold item "Slow Moving", constant sales class "A", zero variability "Stable" and a zero lead time "Short".
-- Status: Addressed in PR-PLACEHOLDER(fix/metric-calculations).
+- Status: Addressed in [#3](https://github.com/saru2020/InventoryOptimizer/pull/3).
 
 ### IMP-08, P2: Decide the EOQ, safety stock, store turnover and pending order formulas
 
@@ -101,7 +101,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: low.
 - Dependencies: none.
 - Acceptance criteria: the image builds; `python -m unittest test_inventory_optimization` passes inside it; a run with `data/` mounted writes the same 13 CSV files as the Python 3.8 image; `/app` contains no `.git` or `data`; pip-audit and osv-scanner report nothing for the image's packages; `./run.sh` works from a folder whose path has a space.
-- Status: Addressed in PR-PLACEHOLDER(fix/docker-supported-python).
+- Status: Addressed in [#4](https://github.com/saru2020/InventoryOptimizer/pull/4).
 
 ### IMP-10, P2: Constrain dependencies and separate the legacy script's
 
@@ -155,7 +155,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: low; test file only.
 - Dependencies: none.
 - Acceptance criteria: 39 tests pass; a deliberately broken assertion makes the script exit with status 1; `data/` is unchanged after a run; coverage rises to 95%.
-- Status: Addressed in PR-PLACEHOLDER(test/output-files-and-exit-code).
+- Status: Addressed in [#5](https://github.com/saru2020/InventoryOptimizer/pull/5).
 
 ## Developer experience
 
@@ -167,7 +167,7 @@ Priorities run from P0 (critical or security) to P3 (long term). Six items have 
 - Effort: S. Risk: low; it deploys nothing.
 - Dependencies: none. Until IMP-04 is merged the image job tests the Python 3.8 image.
 - Acceptance criteria: actionlint reports nothing; both jobs pass on `main` and with each of the other pull requests merged.
-- Status: Addressed in PR-PLACEHOLDER(ci/add-checks).
+- Status: Addressed in [#2](https://github.com/saru2020/InventoryOptimizer/pull/2).
 
 ### IMP-09, P2: Make the pre-commit hooks pass, then lint in CI
 
