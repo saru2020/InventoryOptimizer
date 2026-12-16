@@ -34,13 +34,13 @@ This document provides detailed explanations, formulas, and business impact for 
 
 **Formula**: 
 ```
-Safety Stock = Z-score × √(Lead Time) × Standard Deviation of Demand
+Safety Stock = Z-score × Standard Deviation of Daily Sales
 ```
 
 **Where**:
-- Z-score = 1.65 (95% service level), 1.96 (97.5% service level), 2.33 (99% service level)
-- Lead Time = Average lead time in days
-- Standard Deviation of Demand = Historical demand variability
+- Z-score = 1.96, fixed in the code; as a one-sided service level that is 97.5% (1.65 gives 95%, 2.33 gives 99%)
+- Standard Deviation of Daily Sales = Historical demand variability over the whole period
+- The textbook formula also multiplies by √(Lead Time); the code does not (IMP-08 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md))
 
 **Business Impact**:
 - **Reduces stock-out risk** by providing buffer for demand spikes
@@ -50,9 +50,9 @@ Safety Stock = Z-score × √(Lead Time) × Standard Deviation of Demand
 
 **Implementation Details**:
 - Calculated per SKU-store combination
-- Uses coefficient of variation (CV) for demand variability
+- Uses the standard deviation of daily sales for demand variability
 - Automatically adjusts based on historical demand patterns
-- Considers lead time variability for more accurate calculations
+- Does not use lead time
 
 ---
 
@@ -62,13 +62,14 @@ Safety Stock = Z-score × √(Lead Time) × Standard Deviation of Demand
 
 **Formula**:
 ```
-EOQ = √(2 × Annual Demand × Ordering Cost / Holding Cost)
+EOQ = √(2 × Daily Demand Forecast × Ordering Cost / Holding Cost)
 ```
 
 **Where**:
-- Annual Demand = Daily Demand × 365
-- Ordering Cost = Cost per order placement (default: $100)
-- Holding Cost = Cost to hold one unit for one year (default: $5)
+- Daily Demand Forecast = 7-day rolling average of sales
+- Ordering Cost = Cost per order placement (fixed: $100)
+- Holding Cost = Cost to hold one unit (fixed: $5)
+- The textbook formula uses annual demand with an annual holding cost, which gives an EOQ √365 (about 19) times larger (IMP-08 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md))
 
 **Business Impact**:
 - **Minimizes total inventory costs** by balancing ordering and holding costs
@@ -77,10 +78,9 @@ EOQ = √(2 × Annual Demand × Ordering Cost / Holding Cost)
 - **Standardizes ordering processes** across all SKUs
 
 **Implementation Details**:
-- Calculated per SKU based on forecasted demand
-- Uses configurable ordering and holding costs
-- Considers demand variability in calculations
-- Provides foundation for reorder point calculations
+- Calculated for each SKU-store combination and day from the demand forecast
+- Uses fixed ordering and holding costs, set in `calculate_eoq`
+- Not used by the reorder point or order quantity calculations
 
 ---
 
@@ -135,9 +135,8 @@ Order Quantity = max(Reorder Point - Current Inventory - Pending Orders, 0)
 
 **Implementation Details**:
 - Calculated only when reorder point is reached
-- Considers current inventory and pending orders
+- Considers current inventory and pending orders; as the reorder point already subtracts pending orders, they are subtracted twice (IMP-08)
 - Provides priority classification for order processing
-- Integrates with order management systems
 
 ---
 
@@ -162,7 +161,7 @@ Inventory Turnover = Total Sales Quantity / Average Inventory Level
 
 **Implementation Details**:
 - Calculated per SKU-store combination
-- Uses rolling average for inventory levels
+- Uses the mean inventory level over the period
 - Provides basis for movement classification
 - Helps identify optimization opportunities
 
@@ -174,12 +173,12 @@ Inventory Turnover = Total Sales Quantity / Average Inventory Level
 
 **Formula**:
 ```
-Store Turnover = Total Sales / Average Inventory Value
+Store Turnover = Total Units Sold / Average Inventory Level
 ```
 
 **Where**:
-- Total Sales = Sum of all sales at the store
-- Average Inventory Value = Mean inventory value over the period
+- Total Units Sold = Sum of all sales quantities at the store
+- Average Inventory Level = Mean inventory level in units over all SKUs and days of the store
 
 **Business Impact**:
 - **Compares store performance** across locations
@@ -189,7 +188,7 @@ Store Turnover = Total Sales / Average Inventory Value
 
 **Implementation Details**:
 - Calculated per store across all SKUs
-- Uses monetary values for comparison
+- Uses units, not monetary values
 - Provides store-level insights
 - Enables performance benchmarking
 
@@ -203,15 +202,15 @@ Store Turnover = Total Sales / Average Inventory Value
 
 **Formula**:
 ```
-Excess Inventory = Current Inventory - (Safety Stock + Average Daily Demand × Lead Time)
 Excess Threshold = 1.5 × (Safety Stock + Average Daily Demand × Lead Time)
+Excess Inventory = Current Inventory - Excess Threshold
 ```
 
 **Classification**:
 - **Normal**: Excess Inventory ≤ 0
-- **Low Excess**: 0 < Excess Inventory ≤ 50th percentile
-- **Medium Excess**: 50th percentile < Excess Inventory ≤ 80th percentile
-- **High Excess**: Excess Inventory > 80th percentile
+- **Low Excess**: 0 < Excess Inventory ≤ 50th percentile of the excess threshold
+- **Medium Excess**: 50th percentile < Excess Inventory ≤ 80th percentile of the excess threshold
+- **High Excess**: Excess Inventory > 80th percentile of the excess threshold
 
 **Business Impact**:
 - **Identifies capital tied up** in excess inventory
@@ -270,7 +269,7 @@ Low Sales = Total Sales < 10% of average sales across all SKUs
 **Classification**:
 - **Never Sold**: Zero sales over the entire period
 - **Low Sales**: Sales < 10% of average sales
-- **Normal Sales**: Sales ≥ 10% of average sales
+- **Normal Sales**: Sales ≥ 10% of average sales (not listed in the output)
 
 **Business Impact**:
 - **Identifies dead stock** that should be liquidated
@@ -280,7 +279,7 @@ Low Sales = Total Sales < 10% of average sales across all SKUs
 
 **Implementation Details**:
 - Calculated over the entire analysis period
-- Uses configurable threshold for low sales (default: 10%)
+- Uses a fixed threshold for low sales (10%)
 - Provides clear identification of non-performing items
 - Enables targeted liquidation strategies
 
@@ -296,9 +295,9 @@ Inventory Turnover = Total Sales Quantity / Average Inventory Level
 ```
 
 **Classification**:
-- **Fast Moving**: Turnover > 2.0 (top 20%)
-- **Medium Moving**: Turnover 1.0-2.0 (middle 60%)
-- **Slow Moving**: Turnover < 1.0 (bottom 20%)
+- **Fast Moving**: Turnover > 2.0
+- **Medium Moving**: Turnover 1.0-2.0
+- **Slow Moving**: Turnover < 1.0
 
 **Business Impact**:
 - **Optimizes inventory strategies** based on velocity
@@ -308,7 +307,7 @@ Inventory Turnover = Total Sales Quantity / Average Inventory Level
 
 **Implementation Details**:
 - Calculated per SKU-store combination
-- Uses percentile-based classification
+- Uses fixed turnover thresholds; `TurnoverPercentile` is reported alongside
 - Provides movement category labels
 - Enables velocity-based inventory strategies
 
@@ -357,7 +356,7 @@ Profitability Ratio = Total Profit / Total Sales
 **Classification**:
 - **Profitable**: Top 20% by profitability ratio
 - **Stagnant**: Bottom 20% by profitability ratio
-- **Moderate**: Middle 60% by profitability ratio
+- **Average**: Middle 60% by profitability ratio
 
 **Business Impact**:
 - **Focuses resources** on high-value items
@@ -437,15 +436,15 @@ Demand Variability = Standard Deviation / Mean Demand
 
 **Formula**:
 ```
-Effective Lead Time = Lead Time × (1 + Lead Time Variance)
+Effective Lead Time = Lead Time × 1.1 (a fixed 10% allowance)
 Days Since Last Order = Current Date - Last Order Date
 ```
 
 **Lead Time Classification**:
-- **Short**: < 7 days
-- **Medium**: 7-14 days
-- **Long**: 14-30 days
-- **Very Long**: > 30 days
+- **Short**: up to 7 days
+- **Medium**: over 7 and up to 14 days
+- **Long**: over 14 and up to 30 days
+- **Very Long**: over 30 days
 
 **Business Impact**:
 - **Tracks supplier performance** through lead time analysis
@@ -454,9 +453,8 @@ Days Since Last Order = Current Date - Last Order Date
 - **Improves reorder point accuracy** through lead time insights
 
 **Implementation Details**:
-- Calculated per SKU-supplier combination
-- Tracks historical lead time performance
-- Provides supplier performance metrics
+- Calculated per SKU-store combination
+- Uses the fixed lead time of each SKU; there is no lead time history
 - Enables lead time optimization
 
 ---
@@ -507,13 +505,12 @@ All metrics require the following core data fields:
 - **Periodic**: All other metrics (calculated at the end of analysis period)
 
 ### Performance Considerations
-- Metrics are calculated in parallel where possible
-- Large datasets are processed in chunks for memory efficiency
-- Results are cached to avoid recalculation
+- Metrics are calculated one after another with pandas, on the whole dataset in memory
+- Nothing is cached; every run recalculates all metrics
 
 ### Customization Options
-- All thresholds and parameters are configurable
-- Classification boundaries can be adjusted per business needs
+- The excess inventory threshold is a parameter of `calculate_excess_inventory_items`; other thresholds and costs are constants inside the functions
+- Classification boundaries can be adjusted per business needs by editing those constants
 - Additional metrics can be added following the same pattern
 
 ---
