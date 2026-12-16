@@ -27,14 +27,14 @@ def get_holidays(country: str = 'IN', state: str = 'TN', years: List[int] = None
     
     try:
         if country == 'IN':
-            holiday_dict = holidays.IN(state=state, years=years)
+            holiday_dict = holidays.IN(subdiv=state, years=years)
         elif country == 'US':
-            holiday_dict = holidays.US(state=state, years=years)
+            holiday_dict = holidays.US(subdiv=state, years=years)
         elif country == 'GB':
             holiday_dict = holidays.GB(years=years)
         else:
             # Default to India if country not supported
-            holiday_dict = holidays.IN(state=state, years=years)
+            holiday_dict = holidays.IN(subdiv=state, years=years)
         
         # Convert holiday dictionary to set of dates
         return set(holiday_dict.keys())
@@ -110,7 +110,7 @@ def generate_synthetic_data(country: str = 'IN', state: str = 'TN',
                 demand = base_demand * sku_data['DemandMultiplier']
                 
                 # Apply holiday effect
-                if date in holiday_dates:
+                if date.date() in holiday_dates:
                     demand *= 1.3
                 
                 # Apply day of week effect
@@ -195,7 +195,7 @@ def classify_inventory(df):
     # Calculate coefficient of variation (CV) for demand variability
     cv_thresholds = [0.1, 0.3]  # Define thresholds for CV to classify SKUs
     df['CV'] = df.groupby(['Store', 'SKU'])['SalesQuantity'].transform(lambda x: x.std() / x.mean())
-    df['InventoryCategory'] = pd.cut(df['CV'], bins=[0, cv_thresholds[0], cv_thresholds[1], np.inf], labels=['A', 'B', 'C'])
+    df['InventoryCategory'] = pd.cut(df['CV'], bins=[0, cv_thresholds[0], cv_thresholds[1], np.inf], labels=['A', 'B', 'C'], include_lowest=True)
     return df
 
 def calculate_safety_stock(df):
@@ -344,7 +344,7 @@ def calculate_stockout_risk_items(df):
     
     # Calculate stock-out risk
     df['StockoutRisk'] = df['SafetyStock'] + (df['DemandForecast'] * df['LeadTime']) - df['InventoryLevel']
-    df['IsAtRisk'] = df['StockoutRisk'] < 0
+    df['IsAtRisk'] = df['StockoutRisk'] > 0
     
     # Calculate days to stock-out
     df['DaysToStockout'] = df['InventoryLevel'] / df['DemandForecast']
@@ -354,7 +354,8 @@ def calculate_stockout_risk_items(df):
     df['RiskLevel'] = pd.cut(
         df['DaysToStockout'],
         bins=[0, 3, 7, 14, np.inf],
-        labels=['Critical', 'High', 'Medium', 'Low']
+        labels=['Critical', 'High', 'Medium', 'Low'],
+        include_lowest=True
     )
     
     return df[['Date', 'Store', 'SKU', 'InventoryLevel', 'StockoutRisk', 'IsAtRisk', 'DaysToStockout', 'RiskLevel']]
@@ -413,7 +414,8 @@ def calculate_fast_slow_moving_items(df):
     latest_data['MovementCategory'] = pd.cut(
         latest_data['InventoryTurnover'],
         bins=[0, 1.0, 2.0, np.inf],
-        labels=['Slow Moving', 'Medium Moving', 'Fast Moving']
+        labels=['Slow Moving', 'Medium Moving', 'Fast Moving'],
+        include_lowest=True
     )
     
     # Add additional metrics
@@ -447,8 +449,8 @@ def calculate_urgent_orders_items(df):
     # Categorize urgency
     df['UrgencyLevel'] = pd.cut(
         df['UrgencyScore'],
-        bins=[-np.inf, 0, 3, 7, np.inf],
-        labels=['Critical', 'High', 'Medium', 'Low']
+        bins=[-np.inf, 1, 3, 7, np.inf],
+        labels=['Low', 'Medium', 'High', 'Critical']
     )
     
     # Filter for items that need reordering
@@ -476,7 +478,7 @@ def calculate_profitable_stagnant_items(df):
     
     # Calculate profitability metrics
     latest_data['ProfitPerUnit'] = latest_data['SellingPrice'] - latest_data['UnitCost']
-    latest_data['TotalProfit'] = latest_data['SalesQuantity'] * latest_data['ProfitPerUnit']
+    latest_data['TotalProfit'] = latest_data['TotalSales'] * latest_data['ProfitPerUnit']
     latest_data['ProfitabilityRatio'] = latest_data['TotalProfit'] / latest_data['TotalSales']
     
     # Calculate profitability percentiles
@@ -527,7 +529,8 @@ def calculate_days_to_stockout(df):
     df['StockoutUrgency'] = pd.cut(
         df['DaysToStockout'],
         bins=[0, 3, 7, 14, np.inf],
-        labels=['Critical', 'Urgent', 'Normal', 'Safe']
+        labels=['Critical', 'Urgent', 'Normal', 'Safe'],
+        include_lowest=True
     )
     
     return df[['Date', 'Store', 'SKU', 'InventoryLevel', 'DemandForecast', 'DaysToStockout', 'StockoutUrgency']]
@@ -562,7 +565,8 @@ def calculate_average_daily_demand(df):
     demand_analysis['DemandPattern'] = pd.cut(
         demand_analysis['DemandVariability'],
         bins=[0, 0.3, 0.7, np.inf],
-        labels=['Stable', 'Moderate', 'Variable']
+        labels=['Stable', 'Moderate', 'Variable'],
+        include_lowest=True
     )
     
     return demand_analysis
@@ -584,7 +588,7 @@ def calculate_lead_time_analysis(df):
     lead_time_data = df.groupby(['Store', 'SKU']).agg({
         'LeadTime': 'first',
         'SupplierID': 'first',
-        'OrderedDate': 'first'
+        'OrderedDate': 'max'
     }).reset_index()
     
     # Calculate effective lead time (including variance)
@@ -594,7 +598,8 @@ def calculate_lead_time_analysis(df):
     lead_time_data['LeadTimeCategory'] = pd.cut(
         lead_time_data['LeadTime'],
         bins=[0, 7, 14, 30, np.inf],
-        labels=['Short', 'Medium', 'Long', 'Very Long']
+        labels=['Short', 'Medium', 'Long', 'Very Long'],
+        include_lowest=True
     )
     
     # Calculate days since last order
