@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the oldest Python that still receives security fixes
+        python-version: ['3.11', '3.15']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Tests
+        run: python -m unittest -v test_inventory_optimization
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t inventory_optimizer .
+
+      - name: Tests in the image
+        run: docker run --rm --network none inventory_optimizer python -m unittest test_inventory_optimization
+
+      - name: Run the tool
+        run: |
+          mkdir "$RUNNER_TEMP/data"
+          docker run --rm --network none -v "$RUNNER_TEMP/data:/data" inventory_optimizer
+          ls -l "$RUNNER_TEMP/data"
+          test "$(find "$RUNNER_TEMP/data" -name '*.csv' | wc -l)" -eq 13
