@@ -5,6 +5,12 @@
 
 This project provides an inventory optimization tool that uses synthetic data and applies demand forecasting, inventory classification, safety stock calculation, and other inventory management techniques. It is containerized using Docker to ensure easy deployment and portability.
 
+## Documentation
+
+- [Project analysis](docs/PROJECT_ANALYSIS.md): what the tool does, how it works, its state and main risks. Detailed version: [PROJECT_ANALYSIS_DETAILED.md](docs/PROJECT_ANALYSIS_DETAILED.md).
+- [Improvement plan](docs/IMPROVEMENT_PLAN.md): prioritized fixes and upgrades, and which pull requests address them. Detailed version: [IMPROVEMENT_PLAN_DETAILED.md](docs/IMPROVEMENT_PLAN_DETAILED.md).
+- [Metrics documentation](METRICS_DOCUMENTATION.md): formulas and classes for all 16 metrics.
+
 
 ## Blog
 
@@ -15,6 +21,7 @@ This project provides an inventory optimization tool that uses synthetic data an
 Before you start, ensure you have the following installed:
 
 - Docker: [Get Docker](https://docs.docker.com/get-docker/)
+- Or, to run without Docker, Python 3.11 or newer: `pip install -r requirements.txt`, then `python inventory_optimization.py`
 
 ## How to Run
 
@@ -29,10 +36,10 @@ cd InventoryOptimizer
 
 ### Step 2: Add Data Directory
 
-Make sure to have a `/data` folder at the root of the project to store input and output CSV files.
+The repository already includes a `data` folder with sample outputs, which a run overwrites. If it is missing, create it at the root of the project to store input and output CSV files.
 
 ```bash
-mkdir data
+mkdir -p data
 ```
 
 ### Step 3: Build and Run the Docker Container
@@ -51,7 +58,7 @@ Alternatively, you can manually run the commands:
 docker build -t inventory_optimizer .
 
 # Run Docker container
-docker run -v $(pwd)/data:/data --name inventory_optimizer inventory_optimizer
+docker run -v "$(pwd)/data:/data" --name inventory_optimizer inventory_optimizer
 ```
 
 The container will generate synthetic data and save the results to the `/data/output.csv` and `/data/store_turnover.csv` files.
@@ -95,13 +102,13 @@ This enhanced version now supports **ALL 16 comprehensive inventory metrics**:
 
 | # | Metric | Category | Formula | Business Impact |
 |---|--------|----------|---------|-----------------|
-| 1 | Safety Stock | Core | Z-score × √(Lead Time) × Std Dev | Prevents stock-outs |
+| 1 | Safety Stock | Core | 1.96 × Std Dev of daily sales | Prevents stock-outs |
 | 2 | EOQ | Core | √(2 × Demand × Order Cost / Holding Cost) | Cost optimization |
 | 3 | Reorder Point | Core | Safety Stock + (Demand × Lead Time) - Pending | Timely reordering |
 | 4 | Daily Order | Core | max(Reorder Point - Inventory - Pending, 0) | Daily decisions |
 | 5 | Inventory Turnover | Core | Total Sales / Average Inventory | Efficiency measure |
-| 6 | Store Turnover | Core | Total Sales / Average Inventory Value | Store comparison |
-| 7 | Excess Inventory | Analytics | Current - (Safety + Demand × Lead Time) | Capital optimization |
+| 6 | Store Turnover | Core | Total Units Sold / Average Inventory Units | Store comparison |
+| 7 | Excess Inventory | Analytics | Current - 1.5 × (Safety + Demand × Lead Time) | Capital optimization |
 | 8 | Stock-out Risk | Analytics | (Safety + Demand × Lead Time) - Current | Prevents lost sales |
 | 9 | Never Sold | Analytics | Total Sales = 0 | Dead stock identification |
 | 10 | Fast/Slow Moving | Analytics | Inventory Turnover classification | Velocity optimization |
@@ -134,13 +141,17 @@ After processing, the tool outputs comprehensive inventory data with all metrics
 | 2023-01-01 | Store001 | SKU002 | 15            | 1.8               | 14.1          | 9.2         | 39.7         | False   | 30            | Medium         | -37.7           | 37.7         | 3.0            |
 | 2023-01-01 | Store001 | SKU003 | 0             | 0.9               | 8.7           | 7.8         | 32.1         | False   | 0             | Low            | 42.9            | 32.1         | 8.6            |
 
+`ExcessInventory`, `StockoutRisk` and `DaysToStockout` are not columns of `output.csv`: they are in `excess_inventory_analysis.csv`, `stockout_risk_analysis.csv` and `days_to_stockout_analysis.csv`.
+
 ### Store Turnover Output
 
 | Store    | InventoryTurnover |
 |----------|-------------------|
-| Store001 | 2.0               |
-| Store002 | 1.7               |
-| Store003 | 1.5               |
+| Store001 | 244               |
+| Store002 | 253               |
+| Store003 | 244               |
+
+These values come from a default run of commit 98e48fb. They are this high because the synthetic `InventoryLevel` is a new random number between 10 and 99 every day rather than a running stock level (IMP-07 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md)).
 
 ### Comprehensive Metrics Output
 
@@ -208,6 +219,8 @@ python setup_precommit.py
 pre-commit run --all-files
 ```
 
+The lint, import sorting and formatting hooks fail on the current code (IMP-09 in the [improvement plan](docs/IMPROVEMENT_PLAN_DETAILED.md)), so `setup_precommit.py` ends with an error and the installed hooks block commits until those findings are fixed.
+
 ### File Outputs
 
 - **`source.csv`**: Enhanced input data with all required fields
@@ -226,10 +239,11 @@ To use your own data, ensure your CSV has the required schema and modify the dat
 ```python
 # Load your own data
 def load_custom_data(file_path):
-    df = pd.read_csv(file_path)
+    df = pd.read_csv(file_path, parse_dates=['Date', 'OrderedDate'])
     # Ensure all required columns exist
     required_columns = ['Date', 'Store', 'SKU', 'SalesQuantity', 'InventoryLevel', 
-                       'UnitCost', 'SellingPrice', 'LeadTime', 'SupplierID', 'Category', 'OrderedDate']
+                       'UnitCost', 'SellingPrice', 'LeadTime', 'SupplierID', 'Category', 'OrderedDate',
+                       'OrderedQuantity', 'OrderStatus']
     for col in required_columns:
         if col not in df.columns:
             raise ValueError(f"Missing required column: {col}")
@@ -237,7 +251,7 @@ def load_custom_data(file_path):
 ```
 
 ### Metric Customization
-All metrics support customization:
+Only the excess inventory threshold is a parameter; other thresholds are set inside the functions:
 
 ```python
 # Custom excess inventory threshold
@@ -247,7 +261,3 @@ excess_df = calculate_excess_inventory_items(df, excess_threshold=2.0)
 movement_df = calculate_fast_slow_moving_items(df)
 # Modify thresholds in the function as needed
 ```
-
----
-
-Feel free to adapt this to include more examples or additional details based on your specific project requirements!
