@@ -167,9 +167,6 @@ tmp/
 *.backup
 *.old
 
-# Docker
-.dockerignore
-
 # Pre-commit
 .pre-commit-config.yaml.bak
 

@@ -1,0 +1,7 @@
+.git
+data
+__pycache__
+.venv
+venv
+.coverage
+htmlcov
