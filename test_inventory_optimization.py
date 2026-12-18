@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import warnings
+from unittest import mock
 warnings.filterwarnings('ignore')
 
 # Import the inventory optimization module
@@ -61,6 +62,17 @@ class TestHolidaysLogic(unittest.TestCase):
         """Test exception handling in holidays function."""
         holidays_set = get_holidays('IN', 'INVALID_STATE', [2023])
         self.assertIsInstance(holidays_set, set)
+
+    def test_get_holidays_without_deprecated_arguments(self):
+        """Test that holidays are requested without deprecated arguments."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            get_holidays('IN', 'TN', [2023])
+            get_holidays('US', 'CA', [2023])
+        deprecations = [w for w in caught
+                        if issubclass(w.category, DeprecationWarning)
+                        and 'state' in str(w.message)]
+        self.assertEqual(deprecations, [])
 
 class TestDataGeneration(unittest.TestCase):
     """Test synthetic data generation with edge cases."""
@@ -135,6 +147,20 @@ class TestDataGeneration(unittest.TestCase):
         """Test that selling price is greater than unit cost."""
         self.test_df['ProfitMargin'] = self.test_df['SellingPrice'] - self.test_df['UnitCost']
         self.assertTrue((self.test_df['ProfitMargin'] > 0).all())
+
+    def test_data_generation_applies_holiday_uplift(self):
+        """Test that demand is raised on the dates returned by get_holidays."""
+        every_day = set(pd.date_range('2023-01-01', '2023-01-31').date)
+        total_sales = []
+        for holiday_dates in (every_day, set()):
+            with mock.patch('inventory_optimization.get_holidays',
+                            return_value=holiday_dates):
+                df = generate_synthetic_data(
+                    start_date='2023-01-01', end_date='2023-01-31',
+                    num_stores=2, num_skus=2, seed=42
+                )
+            total_sales.append(df['SalesQuantity'].sum())
+        self.assertGreater(total_sales[0], total_sales[1] * 1.2)
 
 class TestExistingMetrics(unittest.TestCase):
     """Test existing inventory optimization metrics."""
@@ -314,6 +340,63 @@ class TestComprehensiveMetrics(unittest.TestCase):
             self.assertIn('OrderStatus', onorder_df.columns)
             self.assertIn('IsOverdue', onorder_df.columns)
 
+    def test_stockout_risk_flags_items_below_requirement(self):
+        """Test that only understocked items are flagged as at risk."""
+        df = pd.DataFrame({
+            'Date': [datetime(2023, 1, 1)] * 2,
+            'Store': ['Store001'] * 2,
+            'SKU': ['SKU001', 'SKU002'],
+            'InventoryLevel': [20, 80],
+            'SafetyStock': [10.0, 10.0],
+            'DemandForecast': [5.0, 5.0],
+            'LeadTime': [7, 7]
+        })
+        stockout_df = calculate_stockout_risk_items(df)
+        self.assertEqual(list(stockout_df['IsAtRisk']), [True, False])
+
+    def test_urgency_level_rises_with_urgency_score(self):
+        """Test that a larger shortfall gives a higher urgency level."""
+        df = pd.DataFrame({
+            'Date': [datetime(2023, 1, 1)] * 4,
+            'Store': ['Store001'] * 4,
+            'SKU': ['SKU001', 'SKU002', 'SKU003', 'SKU004'],
+            'InventoryLevel': [10, 10, 10, 10],
+            'ReorderPoint': [15.0, 30.0, 60.0, 110.0],
+            'DemandForecast': [10.0, 10.0, 10.0, 10.0]
+        })
+        urgent_df = calculate_urgent_orders_items(df)
+        self.assertEqual(list(urgent_df['UrgencyScore']),
+                         [0.5, 2.0, 5.0, 10.0])
+        self.assertEqual(list(urgent_df['UrgencyLevel']),
+                         ['Low', 'Medium', 'High', 'Critical'])
+
+    def test_total_profit_covers_all_sales(self):
+        """Test that total profit uses the total sales of the period."""
+        df = pd.DataFrame({
+            'Store': ['Store001'] * 2,
+            'SKU': ['SKU001'] * 2,
+            'SalesQuantity': [3, 5],
+            'TotalSales': [8, 8],
+            'UnitCost': [10.0, 10.0],
+            'SellingPrice': [15.0, 15.0]
+        })
+        profit_df = calculate_profitable_stagnant_items(df)
+        self.assertEqual(profit_df['TotalProfit'].iloc[0], 40.0)
+        self.assertEqual(profit_df['ProfitabilityRatio'].iloc[0], 5.0)
+
+    def test_days_since_last_order_counts_from_latest_order(self):
+        """Test that days since the last order count from the latest order."""
+        df = pd.DataFrame({
+            'Date': pd.date_range('2023-01-08', periods=3),
+            'Store': ['Store001'] * 3,
+            'SKU': ['SKU001'] * 3,
+            'LeadTime': [7] * 3,
+            'SupplierID': ['SUP001'] * 3,
+            'OrderedDate': pd.to_datetime(['2023-01-02', '2023-01-08', None])
+        })
+        leadtime_df = calculate_lead_time_analysis(df)
+        self.assertEqual(leadtime_df['DaysSinceLastOrder'].iloc[0], 2)
+
 class TestEdgeCases(unittest.TestCase):
     """Test edge cases and error handling."""
     
@@ -389,6 +472,43 @@ class TestEdgeCases(unittest.TestCase):
         # Should handle negative values gracefully
         stockout_df = calculate_stockout_risk_items(negative_df)
         self.assertIsInstance(stockout_df, pd.DataFrame)
+
+    def test_zero_values_fall_into_lowest_category(self):
+        """Test that zero values are categorized instead of left empty."""
+        # SKU001 sells steadily from an empty shelf, SKU002 never sells
+        df = pd.DataFrame({
+            'Date': list(pd.date_range('2023-01-01', periods=3)) * 2,
+            'Store': ['Store001'] * 6,
+            'SKU': ['SKU001'] * 3 + ['SKU002'] * 3,
+            'SalesQuantity': [4, 4, 4, 0, 0, 0],
+            'InventoryLevel': [0, 0, 0, 10, 10, 10],
+            'LeadTime': [7, 7, 7, 0, 0, 0],
+            'SupplierID': ['SUP001'] * 6,
+            'OrderedDate': pd.to_datetime([None] * 6)
+        })
+        df = demand_forecasting(df)
+        df = classify_inventory(df)
+        df = calculate_safety_stock(df)
+        df = calculate_inventory_turnover(df)
+
+        def category(result, sku, column):
+            return result.loc[result['SKU'] == sku, column].iloc[0]
+
+        risk_df = calculate_stockout_risk_items(df)
+        days_df = calculate_days_to_stockout(df)
+        demand_df = calculate_average_daily_demand(df)
+        movement_df = calculate_fast_slow_moving_items(df)
+        leadtime_df = calculate_lead_time_analysis(df)
+        self.assertEqual(category(df, 'SKU001', 'InventoryCategory'), 'A')
+        self.assertEqual(category(risk_df, 'SKU001', 'RiskLevel'), 'Critical')
+        self.assertEqual(category(days_df, 'SKU001', 'StockoutUrgency'),
+                         'Critical')
+        self.assertEqual(category(demand_df, 'SKU001', 'DemandPattern'),
+                         'Stable')
+        self.assertEqual(category(movement_df, 'SKU002', 'MovementCategory'),
+                         'Slow Moving')
+        self.assertEqual(category(leadtime_df, 'SKU002', 'LeadTimeCategory'),
+                         'Short')
 
 class TestComprehensiveReport(unittest.TestCase):
     """Test comprehensive metrics report generation."""
